@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Forex & Gold Calc</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #0f172a; color: white; display: flex; justify-content: center; padding: 15px; }
+        .card { background: #1e293b; padding: 20px; border-radius: 20px; width: 100%; max-width: 400px; box-shadow: 0 10px 25px rgba(0,0,0,0.4); border: 1px solid #334155; }
+        h2 { color: #fbbf24; text-align: center; margin-top: 0; font-size: 1.4em; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        label { display: block; margin-bottom: 5px; font-size: 0.85em; color: #94a3b8; font-weight: bold; }
+        select, input { width: 100%; padding: 12px; margin-bottom: 15px; border-radius: 10px; border: 1px solid #334155; background: #0f172a; color: white; font-size: 16px; box-sizing: border-box; outline: none; }
+        select:focus, input:focus { border-color: #fbbf24; }
+        .result-box { background: #059669; padding: 15px; border-radius: 12px; text-align: center; margin-bottom: 10px; }
+        .result-label { font-size: 0.75em; text-transform: uppercase; letter-spacing: 1px; }
+        .result-value { font-size: 2em; font-weight: 800; }
+        .stats { background: #334155; padding: 12px; border-radius: 12px; font-size: 0.9em; }
+        .stat-line { display: flex; justify-content: space-between; margin-bottom: 5px; }
+        .win { color: #34d399; font-weight: bold; }
+        .loss { color: #f87171; font-weight: bold; }
+        .ratio { color: #60a5fa; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>Multi-Asset Calc</h2>
+    
+    <label>Ativo</label>
+    <select id="ativo" onchange="calcular()">
+        <option value="ouro">XAU/USD (Ouro)</option>
+        <option value="forex_5">Pares Forex (ex: EUR/USD, GBP/USD)</option>
+        <option value="forex_3">Pares JPY (ex: USD/JPY)</option>
+    </select>
+
+    <div class="grid">
+        <div>
+            <label>Saldo ($)</label>
+            <input type="number" id="saldo" value="1000" oninput="calcular()">
+        </div>
+        <div>
+            <label>Risco (%)</label>
+            <input type="number" id="risco" value="1" step="0.1" oninput="calcular()">
+        </div>
+    </div>
+
+    <label>Preço de Entrada</label>
+    <input type="number" id="entrada" placeholder="0.00000" step="0.00001" oninput="calcular()">
+
+    <div class="grid">
+        <div>
+            <label>Stop Loss</label>
+            <input type="number" id="stop" placeholder="0.00000" step="0.00001" oninput="calcular()">
+        </div>
+        <div>
+            <label>Take Profit</label>
+            <input type="number" id="target" placeholder="0.00000" step="0.00001" oninput="calcular()">
+        </div>
+    </div>
+
+    <div class="result-box">
+        <div class="result-label">Lote Sugerido</div>
+        <div id="res-lote" class="result-value">0.00</div>
+    </div>
+    
+    <div class="stats">
+        <div class="stat-line">
+            <span>Perda (SL):</span>
+            <span id="res-perda" class="loss">-$0.00</span>
+        </div>
+        <div class="stat-line">
+            <span>Ganho (TP):</span>
+            <span id="res-ganho" class="win">+$0.00</span>
+        </div>
+        <div class="stat-line">
+            <span>Relação R:R:</span>
+            <span id="res-ratio" class="ratio">1:0</span>
+        </div>
+    </div>
+</div>
+
+<script>
+function calcular() {
+    const ativo = document.getElementById('ativo').value;
+    const saldo = parseFloat(document.getElementById('saldo').value);
+    const riscoPerc = parseFloat(document.getElementById('risco').value);
+    const entrada = parseFloat(document.getElementById('entrada').value);
+    const stop = parseFloat(document.getElementById('stop').value);
+    const target = parseFloat(document.getElementById('target').value);
+
+    if (saldo > 0 && riscoPerc > 0 && entrada > 0 && stop > 0 && entrada !== stop) {
+        const valorEmRisco = saldo * (riscoPerc / 100);
+        const distPreco = Math.abs(entrada - stop);
+        
+        let multiplicador;
+        if (ativo === "ouro") {
+            multiplicador = 100; // $1 de movimento = $100 por lote
+        } else if (ativo === "forex_5") {
+            multiplicador = 100000; // 1 pip (0.0001) = $10 por lote
+        } else if (ativo === "forex_3") {
+            multiplicador = 1000; // 1 pip (0.01) = ~$7-10 por lote (depende da cotação JPY)
+        }
+
+        // Cálculo do Lote
+        let lote = valorEmRisco / (distPreco * multiplicador);
+        
+        // Regras de arredondamento de corretora (mínimo 0.01)
+        lote = Math.floor(lote * 100) / 100;
+        if (lote < 0.01) lote = 0;
+
+        // Cálculos Financeiros
+        const perdaEfetiva = lote * distPreco * multiplicador;
+        let ganhoEfetivo = 0;
+        let ratio = 0;
+
+        if (target > 0) {
+            const distTarget = Math.abs(target - entrada);
+            ganhoEfetivo = lote * distTarget * multiplicador;
+            ratio = distTarget / distPreco;
+        }
+
+        document.getElementById('res-lote').innerText = lote.toFixed(2);
+        document.getElementById('res-perda').innerText = `-$${perdaEfetiva.toFixed(2)}`;
+        document.getElementById('res-ganho').innerText = `+$${ganhoEfetivo.toFixed(2)}`;
+        document.getElementById('res-ratio').innerText = `1:${ratio.toFixed(1)}`;
+    }
+}
+</script>
+
+</body>
+</html>
